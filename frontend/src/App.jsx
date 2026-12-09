@@ -8,6 +8,7 @@ import CPUGame from './components/CPUGame'
 import Tournament from './components/Tournament'
 import Admin from './components/Admin'
 import { setCustomWords } from './words'
+import { JOB_TYPES } from './jobTypes'
 import './App.css'
 
 function MainGame() {
@@ -17,6 +18,7 @@ function MainGame() {
   const [myId, setMyId] = useState(null)
   const [gameMode, setGameMode] = useState('home') // 'home', 'online', 'cpu'
   const [cpuHiddenCategories, setCpuHiddenCategories] = useState([])
+  const [jobTypes, setJobTypes] = useState(JOB_TYPES) // 職種の選択肢（管理画面で変更すると届き直す）
 
   useEffect(() => {
     // Viteのプロキシを経由するため、ホスト名やポートの指定をなくします
@@ -43,6 +45,11 @@ function MainGame() {
     // 管理画面でオフにされたカテゴリは CPU 対戦の選択肢から外す
     newSocket.on('cpuHiddenCategories', (list) => {
       if (Array.isArray(list)) setCpuHiddenCategories(list)
+    })
+
+    // 管理画面で追加・変更された職種の一覧（各モードの職種の選択肢）
+    newSocket.on('jobTypes', (list) => {
+      if (Array.isArray(list) && list.length > 0) setJobTypes(list.map(j => j.name))
     })
 
     newSocket.on('error', (msg) => {
@@ -78,11 +85,11 @@ function MainGame() {
       )}
 
       {gameMode === 'cpu' && (
-        <CPUGame hiddenCategories={cpuHiddenCategories} onBackToHome={() => setGameMode('home')} />
+        <CPUGame hiddenCategories={cpuHiddenCategories} jobTypes={jobTypes} onBackToHome={() => setGameMode('home')} />
       )}
 
       {gameMode === 'tournament' && (
-        <Tournament socket={socket} onBackToHome={() => setGameMode('home')} />
+        <Tournament socket={socket} jobTypes={jobTypes} onBackToHome={() => setGameMode('home')} />
       )}
 
       {gameMode === 'online' && (
@@ -91,7 +98,7 @@ function MainGame() {
             <button className="action-btn" onClick={() => setGameMode('home')} style={{ marginBottom: '20px', background: '#e0e0e0', color: '#2c3e50' }}>
               {'< Back to Mode Select'}
             </button>
-            <Lobby socket={socket} lobbies={lobbies} onJoinRoom={handleJoinRoom} />
+            <Lobby socket={socket} lobbies={lobbies} jobTypes={jobTypes} onJoinRoom={handleJoinRoom} />
           </div>
         ) : (
           <Game socket={socket} roomState={roomState} myId={myId} onLeaveRoom={handleLeaveRoom} />

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getRandomWord, CATEGORIES, CLOUD_GENRES, GENRES_BY_CATEGORY } from '../words';
 import { TypingSession, alignTextAndRuby, getEvaluationLevel } from '../utils/typingEngine';
 import MissFlash, { useMissFlash } from './MissFlash';
-import { JOB_TYPES } from '../jobTypes';
+import { JOB_TYPES, useJobTypeSelection } from '../jobTypes';
 import './Game.css'; // Reuse existing Game styles
 
 // CPU difficulty settings (ms per character) based on requested tiers
@@ -35,10 +35,10 @@ const levelLabel = (level) => SPECIAL_LEVELS.find(s => s.level === level)?.label
 // API calls will now automatically be routed through the Vite/Nginx proxy
 
 
-export default function CPUGame({ hiddenCategories = [], onBackToHome }) {
+export default function CPUGame({ hiddenCategories = [], jobTypes = JOB_TYPES, onBackToHome }) {
     const [playerName, setPlayerName] = useState('');
     const [nameInput, setNameInput] = useState('');
-    const [jobType, setJobType] = useState('CL');
+    const [jobType, setJobType] = useJobTypeSelection(jobTypes);
     const [difficulty, setDifficulty] = useState(null);
     const [category, setCategory] = useState(null);
     const [genre, setGenre] = useState(null);
@@ -408,7 +408,7 @@ export default function CPUGame({ hiddenCategories = [], onBackToHome }) {
                                 outline: 'none'
                             }}
                         >
-                            {JOB_TYPES.map(job => (
+                            {jobTypes.map(job => (
                                 <option key={job} value={job}>{job}</option>
                             ))}
                         </select>

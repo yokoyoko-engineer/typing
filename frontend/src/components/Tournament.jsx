@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getRandomWord, CATEGORIES } from '../words';
-import { JOB_TYPES } from '../jobTypes';
+import { JOB_TYPES, useJobTypeSelection } from '../jobTypes';
 import { TypingSession, alignTextAndRuby, getEvaluationLevel } from '../utils/typingEngine';
 import MissFlash, { useMissFlash } from './MissFlash';
 import { useCheerState, useCooldown, CheerTelop, CheerMeter, StampBar, ClaimBar, ClaimBadge, CheerEffects } from './Cheer';
@@ -540,11 +540,11 @@ const isValidDisplayName = (v) => {
     return len >= 1 && len <= DISPLAY_NAME_MAX && !/[\u0000-\u001f\u007f<>]/.test(s);
 };
 
-export default function Tournament({ socket, onBackToHome }) {
+export default function Tournament({ socket, jobTypes = JOB_TYPES, onBackToHome }) {
     const [playerName, setPlayerName] = useState('');
     const [nameInput, setNameInput] = useState('');
     const [displayNameInput, setDisplayNameInput] = useState(loadDisplayName);
-    const [jobType, setJobType] = useState('CL');
+    const [jobType, setJobType] = useJobTypeSelection(jobTypes);
     const [cpuLevel, setCpuLevel] = useState(5);
     const [gameState, setGameState] = useState('setup'); // setup, waiting, ready, countdown, playing, intermission, spectating, finished
     const [timeRemaining, setTimeRemaining] = useState(0);
@@ -813,7 +813,7 @@ export default function Tournament({ socket, onBackToHome }) {
                             outline: 'none'
                         }}
                     >
-                        {JOB_TYPES.map(job => (
+                        {jobTypes.map(job => (
                             <option key={job} value={job}>{job}</option>
                         ))}
                     </select>

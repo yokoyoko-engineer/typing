@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { io } from 'socket.io-client';
-import { JOB_TYPES } from '../jobTypes';
+import { DEFAULT_JOB_TYPES, jobColorMap, useJobTypeSelection } from '../jobTypes';
+import JobTypeManager from './JobTypeManager';
 import CustomWordManager from './CustomWordManager';
 import CpuCategorySettings from './CpuCategorySettings';
 import { CheerLivePanel, CheerSettingsPanel } from './CheerAdmin';
@@ -21,26 +22,8 @@ Object.entries(COHORT_202604).forEach(([job, ids]) => {
   });
 });
 
-const JOB_COLORS = {
-  CL: '#ff9800',
-  JAVA: '#2196f3',
-  ML: '#4caf50',
-  FR: '#e91e63',
-  QA: '#9c27b0',
-  '総務人事部': '#00897b',
-  '管理部': '#5c6bc0',
-  '人材開発部': '#8d6e63',
-  '育成部': '#43a047',
-  '採用部': '#d81b60',
-  'マーケティング部': '#fb8c00',
-  '事業戦略推進部': '#3949ab',
-  '営業推進部': '#00acc1',
-  '第一営業部': '#7cb342',
-  '第二営業部': '#c0ca33',
-  '第三営業部（ITソリューション課）': '#6d4c41',
-  '第三営業部（BP1課）': '#ad1457',
-  '第三営業部（BP2課）': '#4527a0'
-};
+// 既定の職種の色。管理画面で登録した職種の色は Admin の中で上書きする（削除済みの職種の過去データはこの色）
+const DEFAULT_JOB_COLORS = jobColorMap(DEFAULT_JOB_TYPES);
 
 const TOURNAMENT_SETTINGS_API = '/admin/api/tournament-settings';
 const DURATION_MIN = 1;
@@ -361,6 +344,10 @@ function TournamentScheduleManager({ socket, durationMinutes }) {
 
 export default function Admin() {
   const [activeTab, setActiveTab] = useState('analysis'); // 'analysis', 'tournament', or 'users'
+  // 職種の一覧（「職種の管理」で編集すると更新される）。選択肢と色はここから作る
+  const [jobTypeList, setJobTypeList] = useState(DEFAULT_JOB_TYPES);
+  const JOB_TYPES = useMemo(() => jobTypeList.map(j => j.name), [jobTypeList]);
+  const JOB_COLORS = useMemo(() => ({ ...DEFAULT_JOB_COLORS, ...jobColorMap(jobTypeList) }), [jobTypeList]);
 
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
@@ -447,7 +434,7 @@ export default function Admin() {
   
   // 個別登録フォーム用ステート
   const [singleUserId, setSingleUserId] = useState('');
-  const [singleJobType, setSingleJobType] = useState('CL');
+  const [singleJobType, setSingleJobType] = useJobTypeSelection(JOB_TYPES);
   const [singleCohort, setSingleCohort] = useState('');
 
   // Fetch users and cohorts from DB
@@ -612,6 +599,10 @@ export default function Admin() {
   useEffect(() => {
     const newSocket = io();
     setSocket(newSocket);
+    // 職種の一覧（接続時と、どこかで「職種の管理」を保存したときに届く）
+    newSocket.on('jobTypes', (list) => {
+      if (Array.isArray(list) && list.length > 0) setJobTypeList(list);
+    });
     return () => newSocket.close();
   }, []);
 
@@ -2139,6 +2130,8 @@ export default function Admin() {
 
       {activeTab === 'users' && (
         <div style={{ animation: 'fadeIn 0.3s ease-in-out' }}>
+          {/* 職種の管理（追加・名前の変更・色・並び順・削除）。名前を変えるとユーザーの職種も変わるので一覧を読み直す */}
+          <JobTypeManager onSaved={(list) => { setJobTypeList(list); fetchUsers(); }} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '30px' }}>
             {/* 左側: CSVインポート＆テンプレートダウンロード */}
             <div style={{ background: '#fff', padding: '25px', borderRadius: '12px', boxShadow: '0 4px 15px rgba(0,0,0,0.05)', border: '1px solid #eaeaea' }}>

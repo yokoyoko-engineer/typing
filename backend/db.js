@@ -3,6 +3,7 @@ import { open } from 'sqlite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs/promises';
+import { seedJobTypes } from './jobTypes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,6 +91,14 @@ export async function getDb() {
         category TEXT PRIMARY KEY
       );
 
+      -- 職種・部署の選択肢（管理画面で追加・変更・削除。初回起動時に既定の職種を入れる）
+      CREATE TABLE IF NOT EXISTS job_types (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        color TEXT NOT NULL DEFAULT '#888888',
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 管理画面で変える設定（key ごとに JSON で保存。例: cheer = にぎやかしの設定、tournament = イベントの時間）
       CREATE TABLE IF NOT EXISTS app_settings (
         key TEXT PRIMARY KEY,
@@ -143,6 +152,9 @@ export async function getDb() {
     } catch (err) {
       // Ignore error if column already exists
     }
+
+    // 職種の選択肢が未登録なら、これまでコードに直書きしていた職種を入れる
+    await seedJobTypes(db);
 
     return db;
   });

@@ -11,6 +11,9 @@ import { CATEGORIES, WORDS_BY_GENRE, setCustomWords } from './words.js';
 import { validateCustomWord } from './customWords.js';
 import { getHiddenCpuCategories, setCpuCategoryVisible } from './cpuCategories.js';
 import {
+  loadJobTypes, saveJobTypes, validateJobTypes, countJobTypeUsage, renameJobTypesInRankings,
+} from './jobTypes.js';
+import {
   startScheduler, describeSchedule, validateSchedule, jstKey, prevOccurrence,
 } from './scheduler.js';
 import {
@@ -630,6 +633,7 @@ io.on('connection', (socket) => {
   // CPU 対戦とイベントの問題はブラウザ側で選ぶので、追加された出題文も渡しておく
   socket.emit('customWords', customWords);
   socket.emit('cpuHiddenCategories', hiddenCpuCategories);
+  socket.emit('jobTypes', jobTypes);
 
   // イベントへの参加（再接続したときも画面から送り直される）。
   // 新しい画面は ack（返事のコールバック）付きで送り、返事で今のイベント状態を受け取る。
@@ -1194,6 +1198,48 @@ app.put('/admin-api/tournament-settings', async (req, res) => {
   }
 });
 
+// --- 管理者用 API: 職種・部署の選択肢（追加・名前の変更・色・並び順・削除） ---
+let jobTypes = [];
+
+// DB の内容を読み直し、開いている画面（各モードの職種の選択肢）にも配る
+async function reloadJobTypes() {
+  jobTypes = await loadJobTypes(await getDb());
+  io.emit('jobTypes', jobTypes);
+}
+
+app.get('/admin-api/job-types', async (req, res) => {
+  try {
+    const usage = await countJobTypeUsage(await getDb());
+    res.json({ jobTypes, usage });
+  } catch (err) {
+    console.error('Error loading job types:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// 一覧をまとめて保存する（管理画面の「保存」1 回で、追加・変更・並び替え・削除を反映）
+app.put('/admin-api/job-types', async (req, res) => {
+  const r = validateJobTypes(req.body?.jobTypes);
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  try {
+    const db = await getDb();
+    const { renames } = await saveJobTypes(db, r.list);
+    // CPU 対戦のランキング（rankings.json）の職種名も付け替える（記録の書き込みと重ならないようロックを通す）
+    if (renames.length > 0) {
+      rankingsLock = rankingsLock.then(async () => {
+        const rankings = await getRankingsData();
+        if (renameJobTypesInRankings(rankings, renames) > 0) await saveRankingsData(rankings);
+      }).catch(err => console.error('Error renaming job types in rankings:', err));
+      await rankingsLock;
+    }
+    await reloadJobTypes();
+    res.json({ jobTypes, usage: await countJobTypeUsage(db), renames });
+  } catch (err) {
+    console.error('Error saving job types:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // 氏名の暗号化鍵を読み込む（無ければ氏名は保存しない）
 initNameCrypto();
 
@@ -1230,6 +1276,7 @@ server.listen(PORT, '0.0.0.0', () => {
   reloadCpuCategories().catch(err => console.error('Error loading CPU categories:', err));
   reloadCheerSettings().catch(err => console.error('Error loading cheer settings:', err));
   reloadTournamentSettings().catch(err => console.error('Error loading tournament settings:', err));
+  reloadJobTypes().catch(err => console.error('Error loading job types:', err));
 
   // 予約したイベントを自動で開始する。
   // 予定時刻に待機室が 0 人ならスキップ（参加者のいない大会記録を作らない）。

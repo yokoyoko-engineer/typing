@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { JOB_TYPES } from '../jobTypes';
+import { JOB_TYPES, useJobTypeSelection } from '../jobTypes';
 import './Room.css';
 
-export default function Lobby({ socket, lobbies, onJoinRoom }) {
+export default function Lobby({ socket, lobbies, onJoinRoom, jobTypes = JOB_TYPES }) {
   const [playerName, setPlayerName] = useState('');
-  const [jobType, setJobType] = useState('CL');
+  const [jobType, setJobType] = useJobTypeSelection(jobTypes);
 
   const handleJoin = (roomId) => {
     if (socket && playerName) {
@@ -35,7 +35,7 @@ export default function Lobby({ socket, lobbies, onJoinRoom }) {
         <label>
           Job Type:
           <select value={jobType} onChange={(e) => setJobType(e.target.value)} style={{ marginLeft: '10px', padding: '5px' }}>
-            {JOB_TYPES.map(job => (
+            {jobTypes.map(job => (
               <option key={job} value={job}>{job}</option>
             ))}
           </select>
