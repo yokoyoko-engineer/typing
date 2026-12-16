@@ -127,6 +127,23 @@ export const KANJI_SPLIT_MAP = {
     '都合': ['つ', 'ごう'],
     '離席': ['り', 'せき'],
     '音声途切': ['おん', 'せい', 'と', 'ぎ'],
+    '結論': ['けつ', 'ろん'],
+    '現状': ['げん', 'じょう'],
+    '作業': ['さ', 'ぎょう'],
+    '予定': ['よ', 'てい'],
+    '判断': ['はん', 'だん'],
+    '自分': ['じ', 'ぶん'],
+    '結果': ['けっ', 'か'],
+    '期限': ['き', 'げん'],
+    '優先順位': ['ゆう', 'せん', 'じゅん', 'い'],
+    '復唱': ['ふく', 'しょう'],
+    '開始': ['かい', 'し'],
+    '手順書': ['て', 'じゅん', 'しょ'],
+    '作業前': ['さ', 'ぎょう', 'まえ'],
+    '取得': ['しゅ', 'とく'],
+    '設定変更後': ['せっ', 'てい', 'へん', 'こう', 'ご'],
+    '動作確認': ['どう', 'さ', 'かく', 'にん'],
+    '終了': ['しゅう', 'りょう'],
 
     // ことわざ
     '一石二鳥': ['いっ', 'せき', 'に', 'ちょう'],
@@ -177,7 +194,12 @@ export function alignTextAndRuby(text, ruby) {
     for (let chunk of textChunks) {
         if (chunk.type === 'H') {
             let searchStr = katakanaToHiragana(chunk.text);
-            let matchIdx = ruby.indexOf(searchStr, rubyIdx);
+            // 直前の漢字の読みが分かっていれば、その読みの後ろから探す
+            // （「認識に」の「に」を「にんしき」の「に」と取り違えないように）
+            const prev = chunks[chunks.length - 1];
+            const known = prev?.type === 'N' ? (KANJI_SPLIT_MAP[prev.text] || []).join('') : '';
+            const from = known && ruby.startsWith(known, rubyIdx) ? rubyIdx + known.length : rubyIdx;
+            let matchIdx = ruby.indexOf(searchStr, from);
             if (matchIdx === -1) {
                 return [{ text, ruby }]; // Fallback
             }
